@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>PiPlay World</title>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+body{margin:0;background:#2b1055;font-family:sans-serif;text-align:center;color:#fff;padding:10px}
+canvas{background:#5c94fc;display:block;margin:auto;width:100%;max-width:800px;border-radius:10px}
+button{font-size:20px;padding:14px 22px;margin:6px;border:0;border-radius:14px;background:#ffb300;font-weight:bold}
+.opt{display:block;width:90%;max-width:400px;margin:8px auto;background:#fff;color:#222}
+</style></head><body>
+<h1>🌍 PiPlay World</h1>
+<button onclick="login()">Pi Login</button> <span id="user"></span>
+<p>🪙 Coins: <b id="coin">0</b> | ⭐ Score: <b id="score">0</b> | ❤️ <b id="life">3</b></p>
+
+<h2>🍄 Pi Jump</h2>
+<canvas id="c" width="800" height="320"></canvas>
+<button ontouchstart="k.l=1" ontouchend="k.l=0" onmousedown="k.l=1" onmouseup="k.l=0">◀</button>
+<button ontouchstart="jump()" onmousedown="jump()">JUMP</button>
+<button ontouchstart="k.r=1" ontouchend="k.r=0" onmousedown="k.r=1" onmouseup="k.r=0">▶</button>
+
+<h2>🚩 Guess the Flag</h2>
+<div id="flag" style="font-size:70px"></div>
+<div id="opts"></div><p id="msg"></p>
+
+<h2>🎡 Daily Spin</h2>
+<div id="wheel" style="font-size:60px">🎡</div>
+<button onclick="spin()">SPIN FREE</button><p id="spinmsg"></p>
+
+<script>
+try{Pi.init({version:"2.0",sandbox:true})}catch(e){}
+async function login(){try{let a=await Pi.authenticate(['username'],()=>{});
+document.getElementById('user').innerText="Hi, "+a.user.username}catch(e){alert("Open in Pi Browser")}}
+let coins=0,score=0;
+function add(c,s){coins+=c;score+=s;coinEl(); }
+function coinEl(){document.getElementById('coin').innerText=coins;document.getElementById('score').innerText=score}
+
+// Jump game
+let x=document.getElementById('c').getContext('2d'),k={l:0,r:0};
+let p={x:60,y:230,w:34,h:42,vy:0,g:1},cam=0,lives=3;
+let plats=[[0,280,900,40],[250,210,120,16],[450,160,120,16],[650,210,120,16],[900,280,900,40],[1100,200,130,16],[1350,150,130,16],[1800,280,1500,40]];
+let cs=[[280,170],[490,120],[680,170],[1140,160],[1390,110],[700,240]];
+let foes=[[550,248,1],[1000,248,-1],[1500,248,1]];
+function jump(){if(p.g){p.vy=-13;p.g=0}}
+function reset(){p.x=60;p.y=230;p.vy=0;cam=0}
+function loop(){
+ if(k.l)p.x-=4;if(k.r)p.x+=4;p.vy+=.6;p.y+=p.vy;p.g=0;
+ plats.forEach(a=>{if(p.x+p.w>a[0]&&p.x<a[0]+a[2]&&p.y+p.h>=a[1]&&p.y+p.h<=a[1]+22&&p.vy>=0){p.y=a[1]-p.h;p.vy=0;p.g=1}});
+ if(p.y>360){lives--;reset()}
+ cs=cs.filter(c=>Math.abs(p.x+17-c[0])<32&&Math.abs(p.y+20-c[1])<42?(add(1,10),false):true);
+ foes.forEach(f=>{f[0]+=f[2]*1.2;if(Math.random()<.005)f[2]*=-1;
+  if(Math.abs(p.x-f[0])<34&&Math.abs(p.y-f[1])<42){
+   if(p.vy>2&&p.y<f[1]-15){f[1]=9999;add(0,50);p.vy=-9}else{lives--;reset()}}});
+ cam=Math.max(0,p.x-200);document.getElementById('life').innerText=lives;
+ if(lives<=0){alert("Game Over! Score: "+score);location.reload()}
+ x.clearRect(0,0,800,320);
+ plats.forEach(a=>{x.fillStyle=a[3]>20?"#c84c0c":"#00a800";x.fillRect(a[0]-cam,a[1],a[2],a[3])});
+ x.fillStyle="gold";cs.forEach(c=>{x.beginPath();x.arc(c[0]-cam,c[1],11,0,7);x.fill()});
+ foes.forEach(f=>{x.fillStyle="#8b4513";x.fillRect(f[0]-cam,f[1],34,32)});
+ x.fillStyle="red";x.fillRect(p.x-cam,p.y,34,14);
+ x.fillStyle="#ffcc99";x.fillRect(p.x-cam+5,p.y+14,24,14);
+ x.fillStyle="blue";x.fillRect(p.x-cam+4,p.y+28,26,14);
+ requestAnimationFrame(loop)}loop();
+
+// Flag quiz
+let quiz=[["🇮🇳","India",["India","Pakistan","Nepal","China"]],
+["🇺🇸","USA",["Canada","USA","Mexico","Brazil"]],
+["🇯🇵","Japan",["Korea","China","Japan","Thailand"]],
+["🇧🇷","Brazil",["Brazil","Argentina","Spain","Italy"]],
+["🇫🇷","France",["Germany","France","Italy","Spain"]],
+["🇳🇬","Nigeria",["Ghana","Kenya","Nigeria","Egypt"]]],qi=0;
+function showQ(){let q=quiz[qi%quiz.length];
+document.getElementById('flag').innerText=q[0];
+document.getElementById('opts').innerHTML=q[2].map(o=>
+`<button class="opt" onclick="ans('${o}')">${o}</button>`).join('')}
+function ans(o){let q=quiz[qi%quiz.length];
+if(o==q[1]){document.getElementById('msg').innerText="✅ Correct! +10";add(5,10)}
+else document.getElementById('msg').innerText="❌ Wrong! Answer: "+q[1];
+qi++;setTimeout(showQ,1200)}showQ();
+
+// Spin
+function spin(){let prizes=[0,5,10,20,50,100];
+let w=prizes[Math.floor(Math.random()*prizes.length)];
+document.getElementById('wheel').innerText="🌀";
+setTimeout(()=>{document.getElementById('wheel').innerText="🎡";
+document.getElementById('spinmsg').innerText="You won "+w+" coins! 🎉";add(w,w)},1000)}
+</script></body></html>
